@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>スマート整理券管理 - QueuePass</title>
+   <!-- Tailwind CSS CDN -->
+   <script src="https://cdn.tailwindcss.com"></script>
+   <!-- Lucide Icons CDN -->
+   <script src="https://unpkg.com/lucide@latest"></script>
+   <!-- Google Fonts -->
+   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+   <style>
+       body {
+           font-family: 'Noto Sans JP', 'Inter', sans-serif;
+       }
+       @media print {
+           .no-print {
+               display: none !important;
+           }
+           .print-only {
+               display: block !important;
+           }
+           body {
+               background: #fff !important;
+               color: #000 !important;
+           }
+       }
+       .print-only {
+           display: none;
+       }
+   </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+
+   <!-- Navigation Header -->
+   <header class="bg-indigo-600 text-white shadow-md sticky top-0 z-30 no-print">
+       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+           <div class="flex items-center space-x-3">
+               <div class="p-2 bg-indigo-500 rounded-lg">
+                   <i data-lucide="ticket" class="w-6 h-6 text-white"></i>
+               </div>
+               <div>
+                   <h1 class="font-bold text-lg leading-tight">スマート整理券管理</h1>
+                   <p class="text-xs text-indigo-200">時間帯・人数管理システム</p>
+               </div>
+           </div>
+           <div class="flex items-center space-x-2 sm:space-x-3">
+               <button onclick="openCheckinModal()" class="flex items-center space-x-1.5 bg-indigo-500 hover:bg-indigo-400 text-white px-3 py-2 rounded-lg text-sm font-medium transition shadow-sm">
+                   <i data-lucide="check-square" class="w-4 h-4"></i>
+                   <span class="hidden sm:inline">番号消込/受付</span>
+               </button>
+               <button onclick="openIssueModal()" class="flex items-center space-x-1.5 bg-emerald-500 hover:bg-emerald-400 text-white px-3.5 py-2 rounded-lg text-sm font-semibold transition shadow-sm">
+                   <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                   <span>整理券を発行</span>
+               </button>
+           </div>
+       </div>
+   </header>
+
+
+   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 no-print space-y-6">
+
+
+       <!-- Statistics Section -->
+       <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+           <!-- Total Tickets -->
+           <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+               <div>
+                   <p class="text-xs font-semibold text-slate-500 uppercase">本日発行枚数</p>
+                   <p id="stat-total-tickets" class="text-2xl font-bold text-slate-800 mt-1">0 <span class="text-xs font-normal text-slate-500">組</span></p>
+               </div>
+               <div class="p-3 bg-indigo-50 text-indigo-600 rounded-lg">
+                   <i data-lucide="receipt" class="w-6 h-6"></i>
+               </div>
+           </div>
+
+
+           <!-- Total People -->
+           <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+               <div>
+                   <p class="text-xs font-semibold text-slate-500 uppercase">本日総人数</p>
+                   <p id="stat-total-people" class="text-2xl font-bold text-indigo-600 mt-1">0 <span class="text-xs font-normal text-slate-500">名</span></p>
+               </div>
+               <div class="p-3 bg-blue-50 text-blue-600 rounded-lg">
+                   <i data-lucide="users" class="w-6 h-6"></i>
+               </div>
+           </div>
+
+
+           <!-- Waiting People -->
+           <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+               <div>
+                   <p class="text-xs font-semibold text-slate-500 uppercase">案内待ち人数</p>
+                   <p id="stat-waiting-people" class="text-2xl font-bold text-amber-500 mt-1">0 <span class="text-xs font-normal text-slate-500">名</span></p>
+               </div>
+               <div class="p-3 bg-amber-50 text-amber-600 rounded-lg">
+                   <i data-lucide="clock" class="w-6 h-6"></i>
+               </div>
+           </div>
+
+
+           <!-- Completed People -->
+           <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+               <div>
+                   <p class="text-xs font-semibold text-slate-500 uppercase">利用済み人数</p>
+                   <p id="stat-completed-people" class="text-2xl font-bold text-emerald-600 mt-1">0 <span class="text-xs font-normal text-slate-500">名</span></p>
+               </div>
+               <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg">
+                   <i data-lucide="user-check" class="w-6 h-6"></i>
+               </div>
+           </div>
+       </section>
+
+
+       <!-- Controls & Filters Bar -->
+       <section class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3 md:space-y-0 md:flex md:items-center md:justify-between md:space-x-4">
+           <!-- Search & Filters -->
+           <div class="flex flex-wrap gap-2 items-center flex-1">
+               <!-- Search Input -->
+               <div class="relative flex-1 min-w-[200px]">
+                   <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                   <input type="text" id="filter-search" oninput="renderTickets()" placeholder="整理券番号・お名前で検索..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+               </div>
+
+
+               <!-- Date Picker -->
+               <div class="w-auto">
+                   <input type="date" id="filter-date" onchange="renderTickets()" class="py-2 px-3 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-slate-700">
+               </div>
+
+
+               <!-- Status Select Filter -->
+               <div class="w-auto">
+                   <select id="filter-status" onchange="renderTickets()" class="py-2 px-3 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-slate-700">
+                       <option value="all">すべてのステータス</option>
+                       <option value="waiting" selected>利用前 (受付待ち)</option>
+                       <option value="completed">利用済み</option>
+                       <option value="cancelled">キャンセル</option>
+                   </select>
+               </div>
+           </div>
+
+
+           <!-- Action Buttons (Data operations) -->
+           <div class="flex items-center space-x-2 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+               <button onclick="clearAllTickets()" title="全データを削除" class="px-3 py-2 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition flex items-center space-x-1">
+                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                   <span>全消去</span>
+               </button>
+           </div>
+       </section>
+
+
+       <!-- Tickets Grid / List Container -->
+       <section>
+           <div class="flex items-center justify-between mb-3">
+               <h2 class="text-base font-bold text-slate-800 flex items-center space-x-2">
+                   <span>整理券一覧</span>
+                   <span id="ticket-count-badge" class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full font-semibold">0件</span>
+               </h2>
+               <div class="text-xs text-slate-500">
+                   時間帯順に表示されています
+               </div>
+           </div>
+
+
+           <!-- Empty State -->
+           <div id="empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-xl p-12 text-center">
+               <div class="inline-flex p-3 bg-slate-100 text-slate-400 rounded-full mb-3">
+                   <i data-lucide="ticket-slash" class="w-8 h-8"></i>
+               </div>
+               <h3 class="text-base font-semibold text-slate-700 mb-1">該当する整理券が見つかりません</h3>
+               <p class="text-xs text-slate-500 max-w-sm mx-auto mb-4">条件を変更して検索するか、右上の「整理券を発行」ボタンから新しい整理券を発行してください。</p>
+               <button onclick="openIssueModal()" class="inline-flex items-center space-x-2 bg-indigo-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-indigo-500 transition">
+                   <i data-lucide="plus" class="w-4 h-4"></i>
+                   <span>新規整理券を発行</span>
+               </button>
+           </div>
+
+
+           <!-- Ticket Cards Grid -->
+           <div id="tickets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+               <!-- Cards will be dynamically inserted here -->
+           </div>
+       </section>
+   </main>
+
+
+
+
+   <!-- Modal 1: Issue New Ticket Modal -->
+   <div id="issue-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+       <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform transition-all">
+           <div class="bg-indigo-600 px-6 py-4 text-white flex justify-between items-center">
+               <h3 class="font-bold text-lg flex items-center space-x-2">
+                   <i data-lucide="ticket-plus" class="w-5 h-5"></i>
+                   <span>整理券新規発行</span>
+               </h3>
+               <button onclick="closeIssueModal()" class="text-indigo-200 hover:text-white transition">
+                   <i data-lucide="x" class="w-6 h-6"></i>
+               </button>
+           </div>
+
+
+           <form id="issue-form" onsubmit="handleIssueTicket(event)" class="p-6 space-y-4">
+               <!-- Target Date -->
+               <div>
+                   <label class="block text-xs font-semibold text-slate-600 mb-1">利用日 <span class="text-red-500">*</span></label>
+                   <input type="date" id="input-date" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+               </div>
+
+
+               <!-- Usage Time Range (When to When) -->
+               <div>
+                   <label class="block text-xs font-semibold text-slate-600 mb-1">利用時間帯 (いつから〜いつまで) <span class="text-red-500">*</span></label>
+                   <div class="grid grid-cols-2 gap-2 items-center">
+                       <div>
+                           <span class="text-[10px] text-slate-400 block mb-0.5">開始時刻</span>
+                           <input type="time" id="input-start-time" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                       </div>
+                       <div>
+                           <span class="text-[10px] text-slate-400 block mb-0.5">終了時刻</span>
+                           <input type="time" id="input-end-time" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                       </div>
+                   </div>
+               </div>
+
+
+               <!-- Number of People (How Many) -->
+               <div class="bg-indigo-50/60 p-3 rounded-xl border border-indigo-100 space-y-2">
+                   <label class="block text-xs font-bold text-indigo-900">ご来場人数 (合計人数) <span class="text-red-500">*</span></label>
+                   <div class="grid grid-cols-2 gap-3">
+                       <div>
+                           <label class="block text-[11px] text-slate-600 mb-1">大人 (中学生以上)</label>
+                           <input type="number" id="input-adults" min="1" value="1" required onchange="calculateTotalPeople()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                       </div>
+                       <div>
+                           <label class="block text-[11px] text-slate-600 mb-1">子供 (小学生以下)</label>
+                           <input type="number" id="input-children" min="0" value="0" onchange="calculateTotalPeople()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                       </div>
+                   </div>
+                   <div class="text-right text-xs font-bold text-indigo-700 pt-1">
+                       合計: <span id="total-people-preview" class="text-base text-indigo-900">1</span> 名
+                   </div>
+               </div>
+
+
+               <!-- Guest Name & Notes -->
+               <div>
+                   <label class="block text-xs font-semibold text-slate-600 mb-1">お名前 / グループ名 (任意)</label>
+                   <input type="text" id="input-name" placeholder="例: 山田 様" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+               </div>
+
+
+               <div>
+                   <label class="block text-xs font-semibold text-slate-600 mb-1">備考・メモ (任意)</label>
+                   <input type="text" id="input-notes" placeholder="例: 車椅子利用、アレルギーあり" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+               </div>
+
+
+               <!-- Submit Button -->
+               <div class="pt-2 flex justify-end space-x-2">
+                   <button type="button" onclick="closeIssueModal()" class="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg text-sm hover:bg-slate-50 transition">キャンセル</button>
+                   <button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-500 transition shadow-md">整理券を発行する</button>
+               </div>
+           </form>
+       </div>
+   </div>
+
+
+   <!-- Modal 2: Ticket Digital Detail View & Print Modal -->
+   <div id="detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all border border-slate-100">
+           <!-- Ticket Header Design -->
+           <div class="bg-gradient-to-r from-indigo-600 to-indigo-800 text-white p-5 text-center relative">
+               <button onclick="closeDetailModal()" class="absolute right-3 top-3 text-white/80 hover:text-white">
+                   <i data-lucide="x" class="w-5 h-5"></i>
+               </button>
+               <p class="text-xs font-medium text-indigo-200 tracking-wider">QUEUE PASS</p>
+               <h3 id="modal-ticket-id" class="text-3xl font-black tracking-tight mt-1">#TK-0000</h3>
+               <span id="modal-status-badge" class="inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-amber-950">利用前</span>
+           </div>
+
+
+           <div class="p-5 space-y-4 bg-slate-50/50">
+               <!-- Usage Time (Key Requirement: When) -->
+               <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-center">
+                   <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">ご利用可能時間</span>
+                   <div id="modal-time-range" class="text-xl font-black text-indigo-600">10:00 〜 10:30</div>
+                   <div id="modal-date" class="text-xs text-slate-500 mt-0.5 font-medium">2026年9月12日(土)</div>
+               </div>
+
+
+               <!-- Number of People (Key Requirement: How Many) -->
+               <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                   <div>
+                       <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">ご案内人数</span>
+                       <div id="modal-people-breakdown" class="text-xs text-slate-500 mt-0.5">大人 2名 / 子供 1名</div>
+                   </div>
+                   <div id="modal-people-total" class="text-2xl font-black text-slate-800">
+                       3 <span class="text-xs font-normal text-slate-500">名様</span>
+                   </div>
+               </div>
+
+
+               <!-- Guest Name & Notes -->
+               <div class="space-y-1.5 text-xs text-slate-600 px-1">
+                   <div class="flex justify-between border-b border-slate-200/60 pb-1">
+                       <span class="text-slate-400">お名前:</span>
+                       <span id="modal-guest-name" class="font-bold text-slate-800">-</span>
+                   </div>
+                   <div id="modal-notes-container" class="flex justify-between border-b border-slate-200/60 pb-1">
+                       <span class="text-slate-400">備考:</span>
+                       <span id="modal-notes" class="font-medium text-slate-700">-</span>
+                   </div>
+               </div>
+
+
+               <!-- Action Controls -->
+               <div class="space-y-2 pt-1">
+                   <button id="modal-action-btn" onclick="toggleStatusFromModal()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold transition shadow">
+                       「利用済み」にする
+                   </button>
+                   <div class="grid grid-cols-2 gap-2">
+                       <button onclick="printCurrentTicket()" class="py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center justify-center space-x-1">
+                           <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                           <span>印刷する</span>
+                       </button>
+                       <button onclick="deleteTicketFromModal()" class="py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-semibold transition flex items-center justify-center space-x-1">
+                           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                           <span>削除</span>
+                       </button>
+                   </div>
+               </div>
+           </div>
+       </div>
+   </div>
+
+
+   <!-- Modal 3: Quick Check-in Modal -->
+   <div id="checkin-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+       <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+           <div class="bg-slate-800 px-6 py-4 text-white flex justify-between items-center">
+               <h3 class="font-bold text-base flex items-center space-x-2">
+                   <i data-lucide="check-square" class="w-5 h-5 text-indigo-400"></i>
+                   <span>整理券の受付・消込</span>
+               </h3>
+               <button onclick="closeCheckinModal()" class="text-slate-400 hover:text-white">
+                   <i data-lucide="x" class="w-6 h-6"></i>
+               </button>
+           </div>
+           <div class="p-6 space-y-4">
+               <p class="text-xs text-slate-600">整理券番号（例: TK-1001）を入力して照合し、受付処理を行います。</p>
+              
+               <div class="space-y-2">
+                   <label class="block text-xs font-bold text-slate-700">整理券番号 (ID)</label>
+                   <div class="flex space-x-2">
+                       <input type="text" id="checkin-input-id" placeholder="例: TK-1001 または 1001" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono uppercase focus:ring-2 focus:ring-indigo-500 outline-none">
+                       <button onclick="executeQuickCheckin()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-semibold transition">
+                           照合
+                       </button>
+                   </div>
+               </div>
+
+
+               <!-- Scan Result Box -->
+               <div id="checkin-result-box" class="hidden p-4 rounded-xl border border-slate-200 space-y-3 bg-slate-50">
+                   <div class="flex justify-between items-start">
+                       <div>
+                           <span id="checkin-res-id" class="font-bold text-base text-slate-800">TK-1001</span>
+                           <p id="checkin-res-name" class="text-xs text-slate-500">山田 様</p>
+                       </div>
+                       <span id="checkin-res-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">利用前</span>
+                   </div>
+                   <div class="text-xs space-y-1 text-slate-700 bg-white p-2.5 rounded-lg border border-slate-100">
+                       <p>🕒 時間: <span id="checkin-res-time" class="font-bold text-indigo-600">10:00 〜 10:30</span></p>
+                       <p>👥 人数: <span id="checkin-res-people" class="font-bold">大人2名 / 子供1名 (計3名)</span></p>
+                   </div>
+                   <button id="checkin-res-btn" onclick="confirmCheckinAction()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded-lg transition shadow">
+                       受付を完了する (利用済みに変更)
+                   </button>
+               </div>
+
+
+               <div id="checkin-error-msg" class="hidden p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600 text-center font-medium">
+                   該当する整理券が見つかりません。
+               </div>
+           </div>
+       </div>
+   </div>
+
+
+   <!-- Print View Container (Hidden except during print) -->
+   <div id="print-area" class="print-only max-w-xs mx-auto p-4 border-2 border-black font-sans text-black">
+       <div class="text-center border-b-2 border-black pb-2 mb-2">
+           <h1 class="text-xl font-black">整理券 (PASSPORT)</h1>
+           <p class="text-xs">ご提示の上、ご案内をお待ちください</p>
+       </div>
+       <div class="text-center my-3">
+           <p class="text-xs font-bold">整理番号</p>
+           <p id="print-ticket-id" class="text-4xl font-black tracking-widest my-1">TK-0000</p>
+       </div>
+       <div class="border-y border-dashed border-black py-2 my-2 space-y-1 text-sm">
+           <p><strong>利用日:</strong> <span id="print-date">----</span></p>
+           <p class="text-base"><strong>利用時間:</strong> <span id="print-time" class="font-bold">00:00 〜 00:00</span></p>
+           <p class="text-base"><strong>ご人数:</strong> <span id="print-people" class="font-bold">0名</span> (<span id="print-breakdown">大人0/子供0</span>)</p>
+           <p><strong>お名前:</strong> <span id="print-name">-</span></p>
+       </div>
+       <div class="text-[10px] text-center border-t border-black pt-2">
+           ※指定の時間帯に遅れますと無効になる場合がございます。<br>
+           発行日時: <span id="print-created-at">--</span>
+       </div>
+   </div>
+
+
+   <script>
+       // State management
+       const STORAGE_KEY = 'queuepass_tickets_v1';
+       let tickets = [];
+       let currentDetailTicketId = null;
+       let currentScanMatchTicket = null;
+
+
+       // Initialize App on DOM Load
+       window.addEventListener('DOMContentLoaded', () => {
+           loadTickets();
+           setDefaultDateFilter();
+           renderTickets();
+           lucide.createIcons();
+       });
+
+
+       // Load data from LocalStorage
+       function loadTickets() {
+           const saved = localStorage.getItem(STORAGE_KEY);
+           if (saved) {
+               try {
+                   tickets = JSON.parse(saved);
+               } catch (e) {
+                   console.error("Failed to parse tickets", e);
+                   tickets = [];
+               }
+           } else {
+               // 初期状態は空の配列からスタート
+               tickets = [];
+               saveTickets();
+           }
+       }
+
+
+       function saveTickets() {
+           localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
+           renderTickets();
+       }
+
+
+       // Default Date Filter to Today
+       function setDefaultDateFilter() {
+           const today = new Date().toISOString().split('T')[0];
+           document.getElementById('filter-date').value = today;
+           document.getElementById('input-date').value = today;
+       }
+
+
+       function clearAllTickets() {
+           if (confirm("すべての整理券データを削除してもよろしいですか？この操作は取り消せません。")) {
+               tickets = [];
+               saveTickets();
+           }
+       }
+
+
+       // Helper: Calculate total people in issue form
+       function calculateTotalPeople() {
+           const adults = parseInt(document.getElementById('input-adults').value) || 0;
+           const children = parseInt(document.getElementById('input-children').value) || 0;
+           const total = adults + children;
+           document.getElementById('total-people-preview').textContent = total;
+       }
+
+
+       // Render Cards & Statistics
+       function renderTickets() {
+           const searchKeyword = document.getElementById('filter-search').value.toLowerCase().trim();
+           const filterDate = document.getElementById('filter-date').value;
+           const filterStatus = document.getElementById('filter-status').value;
+
+
+           // Filter logic
+           const filtered = tickets.filter(t => {
+               const matchSearch = t.id.toLowerCase().includes(searchKeyword) ||
+                                   (t.guestName && t.guestName.toLowerCase().includes(searchKeyword)) ||
+                                   (t.notes && t.notes.toLowerCase().includes(searchKeyword));
+               const matchDate = !filterDate || t.date === filterDate;
+               const matchStatus = filterStatus === 'all' || t.status === filterStatus;
+               return matchSearch && matchDate && matchStatus;
+           });
+
+
+           // Sort by start time then ID
+           filtered.sort((a, b) => {
+               if (a.date !== b.date) return a.date.localeCompare(b.date);
+               if (a.startTime !== b.startTime) return a.startTime.localeCompare(b.startTime);
+               return a.id.localeCompare(b.id);
+           });
+
+
+           // Update stats (Based on selected date)
+           updateStatistics(filterDate);
+
+
+           // Container setup
+           const grid = document.getElementById('tickets-grid');
+           const emptyState = document.getElementById('empty-state');
+           document.getElementById('ticket-count-badge').textContent = `${filtered.length}件`;
+
+
+           grid.innerHTML = '';
+
+
+           if (filtered.length === 0) {
+               emptyState.classList.remove('hidden');
+               grid.classList.add('hidden');
+               return;
+           } else {
+               emptyState.classList.add('hidden');
+               grid.classList.remove('hidden');
+           }
+
+
+           // Render each ticket card
+           filtered.forEach(t => {
+               const card = document.createElement('div');
+              
+               // Status styling
+               let statusBadge = '';
+               let borderStyle = 'border-slate-200';
+               let statusBg = 'bg-white';
+
+
+               if (t.status === 'waiting') {
+                   statusBadge = `<span class="bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center space-x-1"><i data-lucide="clock" class="w-3 h-3"></i><span>利用前</span></span>`;
+                   borderStyle = 'border-indigo-200 hover:border-indigo-400';
+               } else if (t.status === 'completed') {
+                   statusBadge = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center space-x-1"><i data-lucide="check-circle" class="w-3 h-3"></i><span>利用済み</span></span>`;
+                   statusBg = 'bg-slate-50/80 opacity-80';
+               } else if (t.status === 'cancelled') {
+                   statusBadge = `<span class="bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold px-2.5 py-0.5 rounded-full">キャンセル</span>`;
+                   statusBg = 'bg-slate-50 opacity-60';
+               }
+
+
+               card.className = `${statusBg} rounded-xl border ${borderStyle} shadow-sm hover:shadow-md transition-all p-4 space-y-3 cursor-pointer relative flex flex-col justify-between`;
+              
+               card.innerHTML = `
+                   <div>
+                       <!-- Header Row -->
+                       <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                           <div class="flex items-center space-x-2">
+                               <span class="font-black text-indigo-700 text-lg tracking-tight">${escapeHtml(t.id)}</span>
+                               <span class="text-xs text-slate-400 font-medium">${t.date}</span>
+                           </div>
+                           ${statusBadge}
+                       </div>
+
+
+                       <!-- Main Details: When & How Many -->
+                       <div class="py-3 space-y-2">
+                           <!-- Time Slot (When) -->
+                           <div class="flex items-center justify-between bg-indigo-50/70 p-2.5 rounded-lg border border-indigo-100">
+                               <div class="flex items-center space-x-2 text-indigo-900 font-bold text-sm">
+                                   <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+                                   <span>${t.startTime} 〜 ${t.endTime}</span>
+                               </div>
+                               <span class="text-[10px] text-indigo-500 font-semibold uppercase">利用時間帯</span>
+                           </div>
+
+
+                           <!-- People Count (How Many) -->
+                           <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-lg border border-slate-200/60">
+                               <div class="flex items-center space-x-2 text-slate-800 font-bold text-sm">
+                                   <i data-lucide="users" class="w-4 h-4 text-slate-500"></i>
+                                   <span>${t.totalPeople} 名</span>
+                                   <span class="text-xs font-normal text-slate-500">(${t.adults > 0 ? '大人' + t.adults : ''}${t.children > 0 ? ' 小人' + t.children : ''})</span>
+                               </div>
+                               <span class="text-[10px] text-slate-400 font-medium">ご来店人数</span>
+                           </div>
+                       </div>
+
+
+                       <!-- Guest Info & Notes -->
+                       <div class="text-xs text-slate-600 space-y-1">
+                           ${t.guestName ? `<p class="font-medium text-slate-800">👤 ${escapeHtml(t.guestName)}</p>` : ''}
+                           ${t.notes ? `<p class="text-slate-500 italic truncate">📝 ${escapeHtml(t.notes)}</p>` : ''}
+                       </div>
+                   </div>
+
+
+                   <!-- Action Quick Bar -->
+                   <div class="pt-2 border-t border-slate-100 flex items-center justify-between mt-2">
+                       <button onclick="event.stopPropagation(); openDetailModal('${t.id}')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1">
+                           <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+                           <span>詳細を表示</span>
+                       </button>
+
+
+                       <div class="flex space-x-1" onclick="event.stopPropagation()">
+                           ${t.status === 'waiting' ? `
+                               <button onclick="updateStatus('${t.id}', 'completed')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition shadow-sm">
+                                   利用完了
+                               </button>
+                           ` : `
+                               <button onclick="updateStatus('${t.id}', 'waiting')" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium rounded-lg transition">
+                                   利用前に戻す
+                               </button>
+                           `}
+                       </div>
+                   </div>
+               `;
+
+
+               card.addEventListener('click', () => openDetailModal(t.id));
+               grid.appendChild(card);
+           });
+
+
+           lucide.createIcons();
+       }
+
+
+       // Update Summary Stats Header
+       function updateStatistics(targetDate) {
+           const dateTickets = targetDate ? tickets.filter(t => t.date === targetDate) : tickets;
+
+
+           const totalTickets = dateTickets.length;
+           const totalPeople = dateTickets.reduce((sum, t) => sum + (t.status !== 'cancelled' ? t.totalPeople : 0), 0);
+          
+           const waitingPeople = dateTickets
+               .filter(t => t.status === 'waiting')
+               .reduce((sum, t) => sum + t.totalPeople, 0);
+
+
+           const completedPeople = dateTickets
+               .filter(t => t.status === 'completed')
+               .reduce((sum, t) => sum + t.totalPeople, 0);
+
+
+           document.getElementById('stat-total-tickets').innerHTML = `${totalTickets} <span class="text-xs font-normal text-slate-500">組</span>`;
+           document.getElementById('stat-total-people').innerHTML = `${totalPeople} <span class="text-xs font-normal text-slate-500">名</span>`;
+           document.getElementById('stat-waiting-people').innerHTML = `${waitingPeople} <span class="text-xs font-normal text-slate-500">名</span>`;
+           document.getElementById('stat-completed-people').innerHTML = `${completedPeople} <span class="text-xs font-normal text-slate-500">名</span>`;
+       }
+
+
+       // Issue Modal Logic
+       function openIssueModal() {
+           document.getElementById('issue-modal').classList.remove('hidden');
+       }
+
+
+       function closeIssueModal() {
+           document.getElementById('issue-modal').classList.add('hidden');
+       }
+
+
+       function handleIssueTicket(e) {
+           e.preventDefault();
+
+
+           const date = document.getElementById('input-date').value;
+           const startTime = document.getElementById('input-start-time').value;
+           const endTime = document.getElementById('input-end-time').value;
+           const adults = parseInt(document.getElementById('input-adults').value) || 0;
+           const children = parseInt(document.getElementById('input-children').value) || 0;
+           const guestName = document.getElementById('input-name').value.trim();
+           const notes = document.getElementById('input-notes').value.trim();
+
+
+           if (startTime >= endTime) {
+               alert('利用終了時間は利用開始時間より後の時間を指定してください。');
+               return;
+           }
+
+
+           // Auto Generate ID: TK-XXXX
+           const nextNumber = tickets.length > 0 ? Math.max(...tickets.map(t => {
+               const num = parseInt(t.id.replace('TK-', ''));
+               return isNaN(num) ? 1000 : num;
+           })) + 1 : 1001;
+
+
+           const newId = `TK-${nextNumber}`;
+
+
+           const newTicket = {
+               id: newId,
+               date,
+               startTime,
+               endTime,
+               adults,
+               children,
+               totalPeople: adults + children,
+               guestName,
+               notes,
+               status: 'waiting',
+               createdAt: new Date().toLocaleString('ja-JP')
+           };
+
+
+           tickets.unshift(newTicket);
+           saveTickets();
+
+
+           closeIssueModal();
+           // Reset form
+           document.getElementById('issue-form').reset();
+           setDefaultDateFilter();
+           calculateTotalPeople();
+
+
+           // Auto open digital ticket detail view for immediate display/print
+           openDetailModal(newId);
+       }
+
+
+       // Status Change
+       function updateStatus(id, newStatus) {
+           const ticket = tickets.find(t => t.id === id);
+           if (ticket) {
+               ticket.status = newStatus;
+               saveTickets();
+               if (currentDetailTicketId === id) {
+                   renderDetailModalContent(ticket);
+               }
+           }
+       }
+
+
+       // Digital Ticket Detail View & QRCode Modal
+       function openDetailModal(id) {
+           const ticket = tickets.find(t => t.id === id);
+           if (!ticket) return;
+
+
+           currentDetailTicketId = id;
+           renderDetailModalContent(ticket);
+
+
+           document.getElementById('detail-modal').classList.remove('hidden');
+       }
+
+
+       function closeDetailModal() {
+           document.getElementById('detail-modal').classList.add('hidden');
+           currentDetailTicketId = null;
+       }
+
+
+       function renderDetailModalContent(ticket) {
+           document.getElementById('modal-ticket-id').textContent = ticket.id;
+           document.getElementById('modal-time-range').textContent = `${ticket.startTime} 〜 ${ticket.endTime}`;
+          
+           // Format date string nicely
+           const dateObj = new Date(ticket.date);
+           const dateStr = !isNaN(dateObj) ? dateObj.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }) : ticket.date;
+           document.getElementById('modal-date').textContent = dateStr;
+
+
+           document.getElementById('modal-people-total').innerHTML = `${ticket.totalPeople} <span class="text-xs font-normal text-slate-500">名様</span>`;
+           document.getElementById('modal-people-breakdown').textContent = `大人 ${ticket.adults}名 ${ticket.children > 0 ? `/ 子供 ${ticket.children}名` : ''}`;
+          
+           document.getElementById('modal-guest-name').textContent = ticket.guestName || '(名前なし)';
+          
+           const notesContainer = document.getElementById('modal-notes-container');
+           if (ticket.notes) {
+               document.getElementById('modal-notes').textContent = ticket.notes;
+               notesContainer.classList.remove('hidden');
+           } else {
+               notesContainer.classList.add('hidden');
+           }
+
+
+           // Status Badge in Modal
+           const badge = document.getElementById('modal-status-badge');
+           const actionBtn = document.getElementById('modal-action-btn');
+
+
+           if (ticket.status === 'waiting') {
+               badge.className = "inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-amber-950";
+               badge.textContent = "利用前 (案内待ち)";
+               actionBtn.className = "w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold transition shadow";
+               actionBtn.textContent = "「利用済み」に切り替える";
+           } else if (ticket.status === 'completed') {
+               badge.className = "inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-400 text-emerald-950";
+               badge.textContent = "利用済み";
+               actionBtn.className = "w-full py-2.5 bg-slate-600 hover:bg-slate-500 text-white rounded-xl text-sm font-bold transition shadow";
+               actionBtn.textContent = "「利用前」に戻す";
+           } else {
+               badge.className = "inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-slate-300 text-slate-700";
+               badge.textContent = "キャンセル済み";
+               actionBtn.className = "w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold transition shadow";
+               actionBtn.textContent = "再有効化する";
+           }
+       }
+
+
+       function toggleStatusFromModal() {
+           if (!currentDetailTicketId) return;
+           const ticket = tickets.find(t => t.id === currentDetailTicketId);
+           if (ticket) {
+               const nextStatus = ticket.status === 'waiting' ? 'completed' : 'waiting';
+               updateStatus(ticket.id, nextStatus);
+           }
+       }
+
+
+       function deleteTicketFromModal() {
+           if (!currentDetailTicketId) return;
+           if (confirm(`整理券 ${currentDetailTicketId} を削除してもよろしいですか？`)) {
+               tickets = tickets.filter(t => t.id !== currentDetailTicketId);
+               saveTickets();
+               closeDetailModal();
+           }
+       }
+
+
+       // Print Ticket View Handler
+       function printCurrentTicket() {
+           if (!currentDetailTicketId) return;
+           const ticket = tickets.find(t => t.id === currentDetailTicketId);
+           if (!ticket) return;
+
+
+           document.getElementById('print-ticket-id').textContent = ticket.id;
+           document.getElementById('print-date').textContent = ticket.date;
+           document.getElementById('print-time').textContent = `${ticket.startTime} 〜 ${ticket.endTime}`;
+           document.getElementById('print-people').textContent = `${ticket.totalPeople} 名`;
+           document.getElementById('print-breakdown').textContent = `大人${ticket.adults}名 / 子供${ticket.children}名`;
+           document.getElementById('print-name').textContent = ticket.guestName || '-';
+           document.getElementById('print-created-at').textContent = ticket.createdAt || '-';
+
+
+           setTimeout(() => {
+               window.print();
+           }, 300);
+       }
+
+
+       // Quick Scan / Check-in Modal Logic
+       function openCheckinModal() {
+           document.getElementById('checkin-modal').classList.remove('hidden');
+           document.getElementById('checkin-input-id').value = '';
+           document.getElementById('checkin-result-box').classList.add('hidden');
+           document.getElementById('checkin-error-msg').classList.add('hidden');
+           document.getElementById('checkin-input-id').focus();
+       }
+
+
+       function closeCheckinModal() {
+           document.getElementById('checkin-modal').classList.add('hidden');
+           currentScanMatchTicket = null;
+       }
+
+
+       function executeQuickCheckin() {
+           const inputId = document.getElementById('checkin-input-id').value.trim().toUpperCase();
+           if (!inputId) return;
+
+
+           const ticket = tickets.find(t => t.id.toUpperCase() === inputId || t.id.toUpperCase() === `TK-${inputId}`);
+
+
+           const resultBox = document.getElementById('checkin-result-box');
+           const errorMsg = document.getElementById('checkin-error-msg');
+
+
+           if (!ticket) {
+               resultBox.classList.add('hidden');
+               errorMsg.classList.remove('hidden');
+               currentScanMatchTicket = null;
+               return;
+           }
+
+
+           errorMsg.classList.add('hidden');
+           resultBox.classList.remove('hidden');
+           currentScanMatchTicket = ticket;
+
+
+           document.getElementById('checkin-res-id').textContent = ticket.id;
+           document.getElementById('checkin-res-name').textContent = ticket.guestName ? `${ticket.guestName}` : '名前指定なし';
+           document.getElementById('checkin-res-time').textContent = `${ticket.date}  ${ticket.startTime} 〜 ${ticket.endTime}`;
+           document.getElementById('checkin-res-people').textContent = `大人${ticket.adults}名 / 子供${ticket.children}名 (合計 ${ticket.totalPeople}名)`;
+
+
+           const badge = document.getElementById('checkin-res-badge');
+           const actionBtn = document.getElementById('checkin-res-btn');
+
+
+           if (ticket.status === 'waiting') {
+               badge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+               badge.textContent = "利用前";
+               actionBtn.textContent = "受付を完了する (利用済みに変更)";
+               actionBtn.className = "w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded-lg transition shadow";
+           } else if (ticket.status === 'completed') {
+               badge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+               badge.textContent = "すでに利用済み";
+               actionBtn.textContent = "受付済みです (利用前に戻す)";
+               actionBtn.className = "w-full py-2 bg-slate-600 hover:bg-slate-500 text-white text-sm font-bold rounded-lg transition shadow";
+           } else {
+               badge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+               badge.textContent = "キャンセル済み";
+               actionBtn.textContent = "再有効化して受付する";
+               actionBtn.className = "w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-lg transition shadow";
+           }
+       }
+
+
+       function confirmCheckinAction() {
+           if (!currentScanMatchTicket) return;
+           const newStatus = currentScanMatchTicket.status === 'waiting' ? 'completed' : 'waiting';
+           updateStatus(currentScanMatchTicket.id, newStatus);
+           closeCheckinModal();
+       }
+
+
+       // HTML Escape Helper
+       function escapeHtml(str) {
+           if (!str) return '';
+           return str.replace(/[&<>"']/g, function(m) {
+               return {
+                   '&': '&amp;',
+                   '<': '&lt;',
+                   '>': '&gt;',
+                   '"': '&quot;',
+                   "'": '&#039;'
+               }[m];
+           });
+       }
+   </script>
+</body>
+</html>
